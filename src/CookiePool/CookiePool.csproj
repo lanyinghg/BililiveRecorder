@@ -1,0 +1,45 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <AssemblyName>BililiveRecorder.CookiePool</AssemblyName>
+    <RootNamespace>BililiveRecorder.CookiePool</RootNamespace>
+    <Version>1.0.0</Version>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <FileVersion>1.0.0.0</FileVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <EnableDefaultCompileItems>true</EnableDefaultCompileItems>
+    <ProduceReferenceAssembly>false</ProduceReferenceAssembly>
+    <DebugType>portable</DebugType>
+  </PropertyGroup>
+
+  <!-- 宿主程序集目录：build.bat 会传入 -p:HostDir=...，默认指向原版应用 host 目录 -->
+  <PropertyGroup>
+    <HostDir Condition="'$(HostDir)' == ''">D:\BililiveRecorder-v2.20.0-Shell-win-x64\BililiveRecorder-v2.20.0-Shell-win-x64\host</HostDir>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="BililiveRecorder.Core">
+      <HintPath>$(HostDir)/BililiveRecorder.Core.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="HierarchicalPropertyDefault">
+      <HintPath>$(HostDir)/HierarchicalPropertyDefault.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Serilog">
+      <HintPath>$(HostDir)/Serilog.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="cookiepool.js" LogicalName="BililiveRecorder.CookiePool.cookiepool.js" />
+  </ItemGroup>
+</Project>

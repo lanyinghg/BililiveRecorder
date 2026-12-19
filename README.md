@@ -1,107 +1,77 @@
-<div style="text-align:center">
-<img width="20%" src=".github/assets/logo.svg">
+# BililiveRecorder CookiePool 分发版（基于 v2.20.0 Shell 版）
 
-# mikufans录播姬
+这是对 **BililiveRecorder v2.20.0 Shell（Win x64）** 的增强分发版，在原版基础上增加了：
 
-[![Build and Test](https://github.com/BililiveRecorder/BililiveRecorder/actions/workflows/build.yml/badge.svg?branch=dev)](https://github.com/BililiveRecorder/BililiveRecorder/actions/workflows/build.yml)
-[![Version](https://img.shields.io/github/tag/Bililive/BililiveRecorder.svg?label=Version)](#)
-[![License](https://img.shields.io/github/license/Bililive/BililiveRecorder.svg)](#)
-[![Crowdin](https://badges.crowdin.net/bililiverecorder/localized.svg)](https://crowdin.com/project/bililiverecorder)
+1. **多账号 Cookie 池**：按 `DedeUserID` 导入/覆盖/新增账号；当前账号被 B 站风控（-352）或失效（-101）时自动切换到下一个可用账号，并恢复后自动探测切回。
+2. **批量房间信息与开播状态**：不再逐个调用 `getInfoByRoom`，改用免登录的 `get_status_info_by_uids` / `room_init` 批量接口（对齐 danmakus 做法），上百个房间秒级刷新且不触发风控。
+3. **弹幕连接限速与降级**：弹幕鉴权（`getDanmuInfo`）全局串行排队（约 1.5~2.5 秒/房间）；`getDanmuInfo` 返回 -352 后进入 5 分钟冷却，期间自动改用 `getConf` 兜底获取 token 与服务器列表，避免上百个房间同时撞接口触发整批 352。
+4. **取流失败自动换号**：启动录制时取流接口 `getRoomPlayInfo` 返回 -352/-101 会上报并触发 Cookie 池切换。
+5. **取流连接失败快速重试**：CDN 连接超时/被取消（例如 `TaskCanceledException` 握手超时）后，不再固定等 6 秒才重试；
+   失败后 60 秒内最多 3 次可立刻重试，显著缩短开播后首次录制的等待时间。
 
-</div>
+## 目录结构
 
-[简体中文 README | Simplified Chinese](README_CN.md)
-
-GitHub is a global platform, and theoretically, everyone should use English. But since this project is mostly meant for Chinese user and rely on a Chinese website [BiliBili](https://live.bilibili.com) ([_wikipedia_](https://en.wikipedia.org/wiki/Bilibili)), most things related to this project like code comments, documentations and other related repositories are written in Chinese. This README file will always use English so people like _you_ can understand what is this, and perhaps make some use out of it.
-
-Software UI is available in
-
-- 简体中文 (Source and default)
-- 繁体中文
-- 日本語
-- English
-
-## Installation
-
-See [rec.danmuji.org](https://rec.danmuji.org) (in Chinese) for Windows installer with auto update.
-
-Alernatively, you can download from [releases](https://github.com/BililiveRecorder/BililiveRecorder/releases) page.  
-The zip file available at the releases page does not have auto update enabled. You are welcome to watch this repository for new releases. (Click the "Watch" dropdown menu, then "Custom", and check the "Releases" checkbox).
-
-Binary files of the command line version are available for Linux, macOS, and Windows at [releases](https://github.com/BililiveRecorder/BililiveRecorder/releases).
-
-Docker images can be pulled from [Docker Hub `bililive/recorder`](https://hub.docker.com/r/bililive/recorder) or [`ghcr.io/bililiverecorder/bililiverecorder`](https://github.com/bililiverecorder/BililiveRecorder/pkgs/container/bililiverecorder).
-
-See [rec.danmuji.org/install/versions](https://rec.danmuji.org/install/versions/) for step by step installation guides (in Chinese).
-
-## Feature
-
-- Easy to use
-- Start recording automatically when stream starts
-- Record multiple stream at same time
-- Fix broken recording caused by broken bilibili stream server
-- Toolbox mode to fix broken bilibili stream recording recorded by other software<sup>1</sup>
-- Pure C#, no native dependency like ffmpeg<sup>2</sup>
-- Open source!
-
-<sup>1</sup>: Only unprocessed flv file downloaded directly from stream servers can be fixed. If the file is downloaded or processed by FFmpeg it no longer can be fixed, FFmpeg will fvck up the already broken recording even further.  
-<sup>2</sup>: A minimal version of FFmpeg is bundled with the desktop edition of BililiveRecorder for the remux feature in toolbox.
-
-## Versioning
-
-This project is following Semantic Versioning since version 2.0.0.
-
-Please note this does not include the public .NET API of `BililiveRecorder.Flv`, or any project within this repository for that matter. They are considered as internal implementation thus could have breaking changes in any releases.
-
-## Building from source
-
-Note: full git history is required for version generation to work.
-
-WPF version:
-
-```powershell
-cd BililiveRecorder.WPF
-msbuild -t:restore
-msbuild
+```
+BililiveRecorder-CookiePool-v2.20.0/
+├─ runtime/                    ← 可直接使用的分发包（首次启动会让你选录制目录）
+│  ├─ BililiveRecorder.Shell.exe
+│  ├─ host/                    录制宿主（已打补丁的原版宿主 + CookiePool 模块）
+│  ├─ runtimes/
+│  ├─ ico.ico
+│  └─ 使用说明.txt
+├─ src/
+│  ├─ CookiePool/              新增模块源码（BililiveRecorder.CookiePool）
+│  ├─ Patcher/                 Mono.Cecil 打补丁工具源码
+│  └─ original/                原始未打补丁的 Core.dll / Web.dll / Cli.deps.json（供重复构建）
+├─ build/                      patchdeps.ps1 等构建辅助脚本
+└─ build.bat                   一键重新构建脚本
 ```
 
-Command line version:
+## 使用方式
 
-```sh
-# Build WebUI, optional
-git submodule update --init --recursive
-./webui/build.sh
-# For building on Windows:
-# ./webui/build.ps1
+直接双击 `runtime\BililiveRecorder.Shell.exe` 即可。首次启动会让你选择录制目录（选择后写入 `runtime\path.json`），配置与 `cookie-pool.json` 都会生成在该目录里。
 
-dotnet build BililiveRecorder.Cli
+- 界面：打开后进入「设置 → 高级设置 → Cookie」，即可看到「多账号 Cookie 池」面板。
+- 导入：粘贴 Cookie（可多行批量，必须包含 `DedeUserID` 与 `SESSDATA`），已存在 UID 覆盖，新 UID 新增。
+- 旧版单 Cookie 配置会自动迁移为账号池中的第一个账号。
+
+## 运行要求
+
+- Windows 10 1607+ / Windows 11 x64（宿主为 .NET 8 自包含发布，无需另装 .NET）
+- WebView2 运行时（缺省时外壳会退化为系统浏览器打开界面）
+
+## 重新构建（可选）
+
+需要 .NET 8 SDK（`dotnet` 在 PATH 中）。在分发目录执行：
+
+```bat
+build.bat
 ```
 
-## Project structure
+或指定原版目录：
 
-Project | Target |
-:--- |:--- |
-BililiveRecorder.Flv | .NET Standard 2.0 |
-BililiveRecorder.Core | .NET 6<br>.NET Framework 4.7.2 |
-BililiveRecorder.Toolbox | .NET Standard 2.0 |
-BililiveRecorder.WPF | .NET Framework 4.7.2 |
-BililiveRecorder.Web | .NET 6 |
-BililiveRecorder.Cli | .NET 6 |
-
-```mermaid
-graph BT
-    toolbox(BililiveRecorder.Toolbox) --> flv(BililiveRecorder.Flv)
-    core(BililiveRecorder.Core) --> flv
-    wpf(BililiveRecorder.WPF) --> core
-    wpf --> toolbox
-    cli(BililiveRecorder.Cli) --> toolbox
-    cli ---> core
-    web(BililiveRecorder.Web) --> core
-    cli --> web
+```bat
+build.bat "D:\BililiveRecorder-v2.20.0-Shell-win-x64\BililiveRecorder-v2.20.0-Shell-win-x64"
 ```
 
-## Reference & Acknowledgements
+构建流程：编译 `CookiePool` → 编译 `Patcher` → 对 `src\original` 的原始 DLL 打补丁 → 生成带 `CookiePool` 依赖的 `Cli.deps.json` → 拷贝到 `runtime\host`。
 
-- [Adobe Flash Video File Format Specification 10.1.2.01.pdf](https://www.adobe.com/content/dam/acom/en/devnet/flv/video_file_format_spec_v10_1.pdf)
-- [coreyauger/flv-streamer-2-file](https://github.com/coreyauger/flv-streamer-2-file) Used as a reference in the early stages of development
-- [zyzsdy/biliroku](https://github.com/zyzsdy/biliroku) - (probably) first BiliBili stream recording tool.
+> 注意：打补丁的锚点基于 BililiveRecorder 2.20.0。如果原版升级到其他版本，`Patcher` 会报 `找不到补丁锚点`，需要适配新版本。
+
+## 声明
+
+- 本仓库是**第三方增强分发**，与原版项目及其维护者无隶属关系，使用与分发请遵循原版许可证。
+- 请勿将包含真实 Cookie 的 `config.json` / `cookie-pool.json` 提交到任何公开仓库。
+
+## 与上游原版的关系
+
+- 本分发版**不是**上游官方版本，只是基于 2.20.0 Shell 二进制打补丁的第三方增强分发。
+- 原版文件备份在本项目外（原安装目录的 `cookiepool-orig-backup\`），`src\original` 即为未修改的原始 DLL，可用于还原或重复构建。
+- 上游项目：https://github.com/BililiveRecorder/BililiveRecorder
+
+## 与上游仓库的关系
+
+- 上游客服端源码仓库：**https://github.com/BililiveRecorder/BililiveRecorder**（本仓库的父仓库）
+- 本账号对其的 fork：**https://github.com/lanyinghg/BililiveRecorder**（`dev` 分支为上游代码）
+- 本仓库发布的是该 fork 的**增强分发版**（基于 v2.20.0 Shell 二进制打补丁），不修改上游 `dev` 源码。
+- 发行版本：**v2.20.0-cookiepool.2**（见 Releases 中的 zip 包）
